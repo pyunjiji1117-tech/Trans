@@ -5,7 +5,7 @@ const { URL } = require('node:url');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').replace(/^models\//, '');
+const DEFAULT_GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').replace(/^models\//, '');
 const MAX_PARAGRAPHS = Number(process.env.MAX_PARAGRAPHS || 220);
 
 const DEFAULT_SYSTEM_PROMPT = String.raw`[기본 역할]
@@ -473,12 +473,24 @@ function chunkArray(items, size) {
   return chunks;
 }
 
-async function translateWithGemini(sourceSlot, note = '', providedApiKey = '', promptOverride = '') {
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getRetryDelayMs(payload, attempt) {
+  const retryDelay = payload?.error?.details?.find((detail) => detail['@type']?.includes('RetryInfo'))?.retryDelay;
+  const seconds = retryDelay?.match(/^(\d+(?:\.\d+)?)s$/)?.[1];
+  if (seconds) return Math.min(Number(seconds) * 1000, 30000);
+  return Math.min(1500 * 2 ** attempt, 12000);
+}
+
+async function translateWithGemini(sourceSlot, note = '', providedApiKey = '', promptOverride = '', requestedModel = '') {
   const geminiApiKey = String(providedApiKey || '').trim() || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.GOOGLE_AI_API_KEY;
   if (!geminiApiKey) {
     throw new Error('GEMINI_API_KEY 환경 변수가 설정되어 있지 않습니다.');
   }
 
+  const model = String(requestedModel || DEFAULT_GEMINI_MODEL).replace(/^models\//, '').trim() || DEFAULT_GEMINI_MODEL;
   const basePrompt = String(promptOverride || DEFAULT_SYSTEM_PROMPT);
   const systemPrompt = basePrompt.replace('{{note}}', note.trim())
     + '\n\n[분할 표시 규칙]\n현재 앱은 번역 결과를 조각별로 즉시 화면에 표시한다. 출력 <p> 안에는 40줄 공백 블록을 넣지 않는다.';
@@ -494,19 +506,30 @@ async function translateWithGemini(sourceSlot, note = '', providedApiKey = '', p
     ],
   };
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
-  const apiResponse = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'x-goog-api-key': geminiApiKey,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(requestBody),
-  });
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  let payload;
+  let apiResponse;
+  const maxRetries = Number(process.env.GEMINI_RETRY_COUNT || 3);
 
-  const payload = await apiResponse.json();
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    apiResponse = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': geminiApiKey,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(requestBody),
+    });
+
+    payload = await apiResponse.json();
+    const retryable = apiResponse.status === 429 || apiResponse.status === 503 || /high demand|overloaded|resource has been exhausted/i.test(payload.error?.message || '');
+    if (apiResponse.ok || !retryable || attempt === maxRetries) break;
+    await sleep(getRetryDelayMs(payload, attempt));
+  }
+
   if (!apiResponse.ok) {
-    throw new Error(payload.error?.message || 'Gemini API 요청에 실패했습니다.');
+    const message = payload.error?.message || 'Gemini API 요청에 실패했습니다.';
+    throw new Error(`${message} (model: ${model})`);
   }
 
   const text = payload.candidates?.[0]?.content?.parts
@@ -578,7 +601,7 @@ async function handleTranslate(request, response) {
     let completed = 0;
     for (const chunk of chunks) {
       const sourceSlot = buildSourceMain(chunk, completed);
-      const translated = await translateWithGemini(sourceSlot, body.note || '', body.apiKey || '', body.prompt || '');
+      const translated = await translateWithGemini(sourceSlot, body.note || '', body.apiKey || '', body.prompt || '', body.model || '');
       const paragraphsHtml = extractTranslatedParagraphs(translated);
       completed += chunk.length;
       writeEvent({

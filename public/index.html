@@ -25,6 +25,13 @@
           <label for="api-key-input">Gemini API 키</label>
           <input id="api-key-input" name="apiKey" type="password" placeholder="Gemini API 키를 입력하세요" autocomplete="off" required />
 
+          <label for="model-input">Gemini 모델</label>
+          <select id="model-input" name="model">
+            <option value="gemini-2.5-flash-lite" selected>gemini-2.5-flash-lite - 가벼움/무료키 추천</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash - 번역 품질 우선</option>
+            <option value="gemini-3.5-flash">gemini-3.5-flash - 사용 가능할 때만</option>
+          </select>
+
           <label for="url-input">원문 링크</label>
           <div class="url-row">
             <input id="url-input" name="url" type="url" placeholder="https://ncode.syosetu.com/n1391fj/273/" required />

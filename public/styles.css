@@ -95,13 +95,15 @@ label {
 }
 
 input,
+select,
 button {
   min-height: 3rem;
   border-radius: 14px;
   font: inherit;
 }
 
-input {
+input,
+select {
   width: 100%;
   border: 1px solid var(--border);
   background: var(--panel);

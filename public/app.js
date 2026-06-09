@@ -1,5 +1,6 @@
 const form = document.querySelector('#translate-form');
 const apiKeyInput = document.querySelector('#api-key-input');
+const modelInput = document.querySelector('#model-input');
 const urlInput = document.querySelector('#url-input');
 const promptInput = document.querySelector('#prompt-input');
 const translateButton = document.querySelector('#translate-button');
@@ -52,6 +53,7 @@ function resetResult() {
 
 async function translateCurrentUrl() {
   const apiKey = apiKeyInput.value.trim();
+  const model = modelInput.value;
   const url = urlInput.value.trim();
   const prompt = promptInput.value.trim();
   if (!apiKey || !url) return;
@@ -66,7 +68,7 @@ async function translateCurrentUrl() {
     const response = await fetch('/api/translate', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ apiKey, url, prompt }),
+      body: JSON.stringify({ apiKey, model, url, prompt }),
     });
 
     if (!response.ok || !response.body) {

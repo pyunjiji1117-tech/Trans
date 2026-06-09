@@ -22,6 +22,7 @@ npm start
 
 ## Gemini 설정
 
-- 기본 모델은 `gemini-2.5-flash`입니다. 다른 모델을 쓰려면 `GEMINI_MODEL` 환경 변수를 설정합니다.
+- 기본 모델은 무료 키에서 부담이 적은 `gemini-2.5-flash-lite`입니다. 페이지의 모델 선택에서 바꾸거나 `GEMINI_MODEL` 환경 변수를 설정할 수 있습니다.
 - API 키는 페이지에서 입력합니다. 서버 환경 변수로 미리 설정하고 싶을 때만 `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_AI_API_KEY`를 fallback으로 사용할 수 있습니다.
 - 한 번에 번역하는 문단 수는 기본 10개입니다. `TRANSLATE_CHUNK_SIZE` 환경 변수로 조정할 수 있습니다.
+- Gemini가 `high demand`, `429`, `503`을 반환하면 서버가 기본 3회 재시도합니다. `GEMINI_RETRY_COUNT`로 재시도 횟수를 조정할 수 있습니다.
