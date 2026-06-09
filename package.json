@@ -1,0 +1,14 @@
+{
+  "name": "trans",
+  "version": "1.0.0",
+  "description": "Gemini-powered Japanese web novel translation helper",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
